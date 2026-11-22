@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up To-do Plus",
+        "description": "Create a local task workspace for existing Home Assistant users. No account linking or internet access is needed."
+      }
+    },
+    "abort": {
+      "already_configured": "To-do Plus is already configured."
+    }
+  }
+}
