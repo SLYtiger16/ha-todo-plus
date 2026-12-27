@@ -1,6 +1,9 @@
 {
   "domain": "todo_plus",
   "name": "To-do Plus",
+  "after_dependencies": [
+    "todo"
+  ],
   "categories": [
     "productivity_information.calendars_todos"
   ],
@@ -21,5 +24,5 @@
   "issue_tracker": "https://github.com/SLYtiger16/ha-todo-plus/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.1.2"
+  "version": "0.2.0"
 }
