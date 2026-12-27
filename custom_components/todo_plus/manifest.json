@@ -2,6 +2,7 @@
   "domain": "todo_plus",
   "name": "To-do Plus",
   "after_dependencies": [
+    "lovelace",
     "todo"
   ],
   "categories": [
@@ -24,5 +25,5 @@
   "issue_tracker": "https://github.com/SLYtiger16/ha-todo-plus/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

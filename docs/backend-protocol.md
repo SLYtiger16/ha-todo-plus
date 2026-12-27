@@ -67,6 +67,10 @@ Recurrence accepts `{frequency,interval,timezone?}`, with daily, weekdays, weekl
 
 Owner-only `calendar_visibility` is `off` (default), `busy` (shows “Task due”), or `title` (shares the title). Export contains only open due tasks on explicitly opted-in lists, with no notes, steps, tags, or people. The HA calendar entity is not protected by this integration's per-user list ACL; calendar viewers may see opted-in information. Use `busy` to avoid sharing task titles. External calendar bindings are separate and read-only as far as this integration is concerned.
 
+## Dashboard card (0.3.0)
+
+The integration serves `/todo_plus_static/todo-plus-card.js?v=0.3.0` and registers that module as a Lovelace resource in storage mode. YAML-mode dashboards receive the same module through `add_extra_js_url`. The card type is `custom:todo-plus-card`. The sidebar panel remains `todo-plus-panel`.
+
 ## Compatibility note (0.2.0)
 
 The WebSocket commands use the marker classes from the schema engine behind Core's exported `websocket_api.BASE_COMMAND_MESSAGE_SCHEMA` rather than assuming that a library's installation makes it the active validator. This covers the Voluptuous contract in Core 2026.9 and the Probatio contract in Core 2026.10/2026.11. The integration has not been installed against those Core releases in this workspace.

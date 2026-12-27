@@ -6,14 +6,14 @@ const path=require("node:path");
 const {chromium}=require("playwright");
 const dir=path.join(__dirname,"../custom_components/todo_plus/frontend");
 const html=`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-<todo-plus-card></todo-plus-card><script type="module">
+<todo-plus-panel></todo-plus-panel><script type="module">
 import "/todo-plus-card.js";
 const title = 'Pick clay <img src=x onerror=alert(1)>';
 const fixture = {today:"2026-11-22", timezone:"America/Chicago", next_midnight:"", lists:[{id:"l",name:"Workshop",role:"owner",is_default:true,group_id:"g2",owner_id:"u",shares:{}},{id:"l2",name:"Shared",role:"viewer",owner_id:"v"}],groups:[{id:"g1",name:"Home",parent_id:null},{id:"g2",name:"Projects",parent_id:"g1"}],tasks:[{id:"t",title,list_id:"l",completed:false,important:true,notes:"Shelf",steps:[],due:"2026-11-22"},{id:"v1",title:"View-only task",list_id:"l2",completed:false,important:true,steps:[]}],my_day:[],suggestions:["t"],reminders_due:[]};
 const stats = window.stats = {requests:[],ding:0,fail:false};
 window.fixture=fixture;
 window.AudioContext=class{constructor(){this.state="running";this.currentTime=0;this.destination={};}createOscillator(){return {frequency:{},connect(){},start(){stats.ding++},stop(){}}}createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}};
-const card=document.querySelector("todo-plus-card");card.setConfig({});card.hass={user:{id:"u",name:"Test Planner"},callWS:async req=>{
+const card=document.querySelector("todo-plus-panel");card.setConfig({});card.hass={user:{id:"u",name:"Test Planner"},callWS:async req=>{
   stats.requests.push(req);
   if(req.type==="todo_plus/state")return structuredClone(fixture);
   if(stats.fail){stats.fail=false;throw Error("Test failure");}
@@ -40,7 +40,7 @@ const page=await browser.newPage({viewport:{width:1000,height:900}});
 const base='http://127.0.0.1:'+server.address().port;
 await page.goto(base);
 await page.getByRole("heading",{name:"Build your day"}).waitFor();
-assert.equal(await page.locator('todo-plus-card img').count(),0);
+assert.equal(await page.locator('todo-plus-panel img').count(),0);
 await page.getByRole("button",{name:"Choose existing tasks"}).click();
 const dialog=page.getByRole("dialog");
 await dialog.getByRole("button",{name:"Add",exact:true}).first().click();

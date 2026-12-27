@@ -10,10 +10,10 @@ function load(){
   const context=vm.createContext({
     HTMLElement:class{attachShadow(){this.shadowRoot={querySelector(){return undefined}}}},
     customElements:{get:k=>elements.get(k),define:(k,v)=>elements.set(k,v)},
-    window:{},clearTimeout,setTimeout,Intl,Date,localStorage:{getItem(){return null}},
+    window:{},document:{createElement(){return {}}},clearTimeout,setTimeout,Intl,Date,localStorage:{getItem(){return null}},
   });
   new vm.Script(js,{filename:"todo-plus-card.js"}).runInContext(context);
-  const item=new (elements.get("todo-plus-card"))();
+  const item=new (elements.get("todo-plus-panel"))();
   item.render=()=>{};
   return {item,window:context.window};
 }

@@ -8,7 +8,7 @@
 
 1. Keep a public repository description, Issues enabled, and topics such as `home-assistant`, `hacs`, `home-assistant-integration`, and `task-manager`. Confirm the documentation and issue tracker URLs in `manifest.json` resolve.
 2. Keep the HACS Action (`category: integration`, no `ignore` list) and hassfest passing. Proof of both checks is required.
-3. Verify the exact release build on a disposable HA instance, including a fresh install, restart, multi-account task access, and opt-in calendar behavior. Publish a **full** GitHub release whose tag matches `manifest.json` (`0.2.0` or `v0.2.0`). A draft, a prerelease, or a tag alone does not satisfy catalog submission.
+3. Verify the exact release build on a disposable HA instance, including a fresh install, restart, multi-account task access, opt-in calendar behavior, and the auto-registered Lovelace card. Publish a **full** GitHub release whose tag matches `manifest.json` (`0.3.0` or `v0.3.0`). A draft, a prerelease, or a tag alone does not satisfy catalog submission.
 4. From an eligible owner or major contributor's personal GitHub account, fork `hacs/default`, branch from its current `master`, and propose `SLYtiger16/ha-todo-plus` in the `integration` JSON list in alphabetical order. Complete the PR template with the stable release link and successful check-run links. Submitting is not approval, and review can take months.
 
 Brand images ship in `custom_components/todo_plus/brand/`. Since Home Assistant 2026.3, custom integrations do not submit new icons to `home-assistant/brands`. HACS checks for `brand/icon.png` in this repository and only falls back to the brands CDN if that file is missing.
@@ -17,7 +17,7 @@ Brand images ship in `custom_components/todo_plus/brand/`. Since Home Assistant 
 
 ## Release note draft
 
-To-do Plus 0.2.0 is an independent Home Assistant custom integration. It keeps tasks local, including My Day, nested list groups, steps, repeat rules, in-app reminders, same-instance sharing, a read-only calendar export that is off by default, and a one-click import from existing `todo.*` lists. Neither Microsoft sync nor background device notifications are included. Before using it for real tasks, try it with synthetic data on a disposable Core 2026.11+ installation.
+To-do Plus 0.3.0 is an independent Home Assistant custom integration. It keeps tasks local, including My Day, nested list groups, steps, repeat rules, in-app reminders, same-instance sharing, a read-only calendar export that is off by default, a one-click import from existing `todo.*` lists, and a zero-config Lovelace dashboard card with a visual editor. Neither Microsoft sync nor background device notifications are included. Before using it for real tasks, try it with synthetic data on a disposable Core 2026.11+ installation.
 
 ## Publishing safety
 

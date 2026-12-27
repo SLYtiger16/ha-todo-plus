@@ -1,7 +1,7 @@
 let quickCapture = () => null;
 void import("./quick-capture.mjs").then(m=>{quickCapture=m.parseQuickCapture;}).catch(()=>{});
 const esc = (v = "") => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-const icons = {today:"mdi:weather-sunny",important:"mdi:star-outline",planned:"mdi:calendar-blank-outline",all:"mdi:format-list-bulleted",assigned:"mdi:account-check-outline",done:"mdi:check-all",list:"mdi:format-list-checkbox",group:"mdi:folder-outline",plus:"mdi:plus",menu:"mdi:menu",close:"mdi:close",more:"mdi:dots-horizontal",refresh:"mdi:refresh",search:"mdi:magnify",volume:"mdi:volume-high",mute:"mdi:volume-off",expand:"mdi:chevron-down",collapse:"mdi:chevron-right",star:"mdi:star",check:"mdi:check",info:"mdi:information-outline",tag:"mdi:tag-outline",bulb:"mdi:lightbulb-on-outline",import:"mdi:import"};
+const icons = {today:"mdi:weather-sunny",important:"mdi:star-outline",planned:"mdi:calendar-blank-outline",all:"mdi:format-list-bulleted",assigned:"mdi:account-check-outline",done:"mdi:check-all",list:"mdi:format-list-checkbox",group:"mdi:folder-outline",plus:"mdi:plus",menu:"mdi:menu",close:"mdi:close",more:"mdi:dots-horizontal",refresh:"mdi:refresh",search:"mdi:magnify",volume:"mdi:volume-high",mute:"mdi:volume-off",expand:"mdi:chevron-down",collapse:"mdi:chevron-right",star:"mdi:star",check:"mdi:check",info:"mdi:information-outline",tag:"mdi:tag-outline",bulb:"mdi:lightbulb-on-outline",import:"mdi:import",open:"mdi:open-in-new"};
 const importSummary = (ack = {}) => {
   const lists = Number(ack.lists_imported||0) + Number(ack.lists_reused||0);
   const tasks = Number(ack.tasks_imported||0);
@@ -46,7 +46,7 @@ dialog{background:var(--surface);color:var(--primary-text-color,#203246);border:
 @container (max-width:670px){.layout{grid-template-columns:minmax(0,1fr)}.sidebar{display:none;position:absolute;top:0;bottom:0;left:0;z-index:3;width:min(83%,16rem);overflow:auto;box-shadow:0 8px 25px #0004}.layout.open .sidebar{display:block}.mobile-menu,.nav-close{display:inline-grid}.layout.open .nav-cover{display:block;position:absolute;inset:0;background:#0004;z-index:2}.brand{display:flex;justify-content:space-between;align-items:center;padding-bottom:7px}.brand span{display:none}.header{gap:3px}.header .tool{width:36px;height:40px}.main{padding:15px 12px}.side-actions{padding-bottom:16px}}
 @media(max-width:420px){.fields{grid-template-columns:minmax(0,1fr)}.dialog-inner{padding:12px}}
 `;
-class TodoPlusCard extends HTMLElement {
+class TodoPlusWorkspace extends HTMLElement {
   constructor(){
     super();
     this.attachShadow({mode:"open"});
@@ -439,15 +439,422 @@ class TodoPlusCard extends HTMLElement {
   }
 }
 
-if(!customElements.get("todo-plus-card")) customElements.define("todo-plus-card",TodoPlusCard);
 if(!customElements.get("todo-plus-panel")){
-  class TodoPlusPanel extends TodoPlusCard{
+  class TodoPlusPanel extends TodoPlusWorkspace{
     set panel(value){this._panel=value;if(value?.config)this.setConfig(value.config);}
     get panel(){return this._panel;}
   }
   customElements.define("todo-plus-panel",TodoPlusPanel);
 }
-window.customCards??=[];
-if(!window.customCards.some(x=>x.type==="todo-plus-card"))window.customCards.push({type:"todo-plus-card",name:"To Do Plus",description:"My Day, grouped lists, task steps, reminders and a completion chime."});
 window.todoPlusImportSummary=importSummary;
 window.todoPlusImportListMeta=importListMeta;
+
+const CARD_DOC_URL = "https://github.com/SLYtiger16/ha-todo-plus#dashboard-card";
+const CARD_DEFAULTS = {
+  view: "day",
+  title: "",
+  show_quick_add: true,
+  show_completed: false,
+  compact: false,
+  show_meta: true,
+  max_tasks: 10,
+  show_open_panel: true,
+  show_view_switcher: true,
+  completion_sound: true,
+};
+const normalizeMaxTasks = (value) => {
+  if (value === 0 || value === "0" || value === "all" || value === "All") return 0;
+  const n = Number(value);
+  if (n === 5 || n === 10 || n === 20) return n;
+  if (Number.isFinite(n) && n > 0) return Math.min(100, Math.round(n));
+  return CARD_DEFAULTS.max_tasks;
+};
+const normalizeCardConfig = (config = {}) => {
+  if (config == null || typeof config !== "object" || Array.isArray(config)) {
+    throw new Error("Invalid To-do Plus card configuration");
+  }
+  const view = typeof config.view === "string" && config.view.trim()
+    ? config.view.trim()
+    : (typeof config.list === "string" && config.list.trim() ? "list:" + config.list.trim() : CARD_DEFAULTS.view);
+  return {
+    ...config,
+    type: config.type || "custom:todo-plus-card",
+    view,
+    title: typeof config.title === "string" ? config.title : CARD_DEFAULTS.title,
+    show_quick_add: config.show_quick_add !== false,
+    show_completed: config.show_completed === true,
+    compact: config.compact === true,
+    show_meta: config.show_meta !== false,
+    max_tasks: config.max_tasks === undefined ? CARD_DEFAULTS.max_tasks : normalizeMaxTasks(config.max_tasks),
+    show_open_panel: config.show_open_panel !== false,
+    show_view_switcher: config.show_view_switcher !== false,
+    completion_sound: config.completion_sound !== false,
+  };
+};
+const cardStyle = `
+:host {display:block;color:var(--primary-text-color,#203246);--muted:var(--secondary-text-color,#52647a);--accent:var(--primary-color,#185f9c);--surface:var(--ha-card-background,var(--card-background-color,#fff));--line:var(--divider-color,#dbe4ec);--soft:color-mix(in srgb,var(--accent) 8%,var(--surface));--strong:color-mix(in srgb,var(--accent) 18%,var(--surface));--warn:var(--warning-color,#916000);--late:var(--error-color,#a92131);font-family:var(--ha-font-family,var(--paper-font-body1_-_font-family,system-ui,sans-serif));container-type:inline-size}
+*{box-sizing:border-box} [hidden]{display:none!important} ha-icon{--mdc-icon-size:18px;display:inline-flex;flex:0 0 auto} button,input,select{font:inherit;color:inherit} button{border:0;background:none;cursor:pointer} button[disabled]{cursor:wait;opacity:.55} :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ha-card{display:block;overflow:hidden;background:var(--surface);color:inherit}
+.card{padding:12px 14px 14px} .card.compact{padding:8px 10px 10px}
+.head{display:flex;align-items:center;gap:8px;min-width:0} .head h2{margin:0;font-size:1.12rem;font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.pill-count{flex:0 0 auto;min-width:1.6rem;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:.75rem;font-weight:750;text-align:center}
+.icon-btn{width:36px;height:36px;border-radius:10px;display:inline-grid;place-items:center;flex:0 0 auto;color:var(--muted)} .icon-btn:hover{background:var(--soft);color:var(--accent)}
+.switcher{display:flex;flex-wrap:wrap;gap:6px;padding:10px 0 2px} .chip{flex:0 0 auto;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:.78rem;color:var(--muted)} .chip[aria-pressed=true]{background:var(--strong);border-color:var(--accent);color:var(--primary-text-color,#203246);font-weight:700}
+.addbar{display:flex;gap:8px;align-items:center;margin:10px 0 4px;background:var(--soft);padding:5px;border:1px solid var(--line);border-radius:12px} .addbar input{flex:1;min-width:0;border:0;background:transparent;padding:7px 8px} .add{padding:7px 11px;border-radius:9px;background:var(--accent);color:var(--text-primary-color,#fff);font-weight:700}
+.quick{margin:4px 2px 0;font-size:.78rem;color:var(--muted)} .quick button{color:var(--accent);font-weight:700}
+.rows{list-style:none;padding:0;margin:8px 0 0} .row{display:flex;gap:6px;align-items:flex-start;border-bottom:1px solid var(--line);padding:7px 0} .card.compact .row{padding:4px 0}
+.tick{width:36px;height:36px;display:grid;place-items:center;flex:0 0 auto;cursor:pointer} .tick input{accent-color:var(--accent);width:18px;height:18px}
+.body{flex:1;min-width:0;text-align:left;padding:4px 2px} .title{display:block;overflow-wrap:anywhere;font-weight:630} .title.finished{text-decoration:line-through;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:4px} .badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--muted);font-size:.72rem;font-weight:650} .badge.today{background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent)} .badge.late{background:color-mix(in srgb,var(--late) 14%,var(--surface));color:var(--late)}
+.star{width:36px;height:36px;border-radius:10px;display:inline-grid;place-items:center;flex:0 0 auto;color:var(--muted)} .star[aria-pressed=true]{color:var(--warn)}
+.details{margin:6px 0 2px 42px;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:.82rem;color:var(--muted)} .details p{margin:0 0 6px} .steps{margin:0;padding-left:1.1rem}
+.empty,.status{padding:16px 10px;border:1px dashed var(--line);border-radius:11px;margin-top:12px;text-align:center;color:var(--muted)} .alert{padding:8px 10px;border-radius:8px;border:1px solid var(--late);color:var(--late);margin-top:10px}
+.more{margin-top:8px;color:var(--muted);font-size:.78rem} .sr{clip:rect(0,0,0,0);clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap;position:absolute}
+.editor{display:grid;gap:12px;padding:4px 0 8px;color:var(--primary-text-color,#203246);font-family:var(--ha-font-family,system-ui,sans-serif)} .editor label{display:grid;gap:4px;font-size:.82rem;color:var(--secondary-text-color,#52647a)} .editor input[type=text],.editor select{width:100%;min-height:40px;border:1px solid var(--divider-color,#dbe4ec);border-radius:8px;padding:8px 10px;background:var(--card-background-color,#fff);color:var(--primary-text-color,#203246);font:inherit}
+.toggles{display:grid;gap:8px} .toggles label{display:flex;align-items:center;gap:8px;color:var(--primary-text-color,#203246);font-size:.92rem} .toggles input{accent-color:var(--primary-color,#185f9c);width:18px;height:18px}
+`;
+const viewLabel = (view, lists=[]) => {
+  const smartView = smart.find(x => x[0] === view);
+  if (smartView) return smartView[2];
+  if (String(view).startsWith("list:")) return lists.find(l => l.id === view.slice(5))?.name || "List";
+  return "Tasks";
+};
+const dueBadge = (task, today) => {
+  if (!task?.due) return "";
+  const late = task.due < today && !task.completed;
+  const isToday = task.due === today && !task.completed;
+  const cls = late ? " late" : isToday ? " today" : "";
+  const label = late ? "Overdue " + shortDate(task.due) : isToday ? "Today" : shortDate(task.due);
+  return '<span class="badge'+cls+'">'+esc(label)+'</span>';
+};
+
+class TodoPlusCard extends HTMLElement {
+  constructor(){
+    super();
+    this.attachShadow({mode:"open"});
+    this.data={...fallback}; this.config=normalizeCardConfig({}); this.view=this.config.view;
+    this.ready=false; this.busy=false; this.loading=false; this.error=""; this.notice="";
+    this.expanded=null; this.sound=null; this.version=0; this.addDraft="";
+  }
+  static getConfigElement(){ return document.createElement("todo-plus-card-editor"); }
+  static getStubConfig(){ return {type:"custom:todo-plus-card", ...CARD_DEFAULTS}; }
+  getConfigElement(){ return TodoPlusCard.getConfigElement(); }
+  getStubConfig(){ return TodoPlusCard.getStubConfig(); }
+  setConfig(config){
+    this.config=normalizeCardConfig(config);
+    this.view=this.config.view;
+    this.render();
+  }
+  set hass(hass){
+    this._hass=hass;
+    if(!this.ready && !this.loading && !this.error && this.isConnected) void this.refresh();
+  }
+  get hass(){ return this._hass; }
+  getCardSize(){
+    const rows = this.config.max_tasks || 8;
+    return Math.max(3, Math.min(12, 3 + Math.ceil(rows / 2)));
+  }
+  getGridOptions(){ return {columns:12, min_columns:6, rows:this.getCardSize(), min_rows:4}; }
+  get soundOn(){
+    try { const saved=localStorage.getItem("ha-todo-plus-sound:"+this._hass?.user?.id); if(saved!==null) return saved==="true"; } catch {}
+    return this.sound ?? this.config.completion_sound !== false;
+  }
+  connectedCallback(){
+    this.render();
+    this.refresh();
+    this.timer=setInterval(()=>{ if(!document.hidden) this.refresh({quiet:true}); }, 30000);
+    this.onVisible=()=>{ if(!document.hidden) this.refresh({quiet:true}); };
+    document.addEventListener("visibilitychange", this.onVisible);
+  }
+  disconnectedCallback(){
+    clearInterval(this.timer);
+    clearTimeout(this.midnight);
+    document.removeEventListener("visibilitychange", this.onVisible);
+  }
+  apply(incoming){
+    if(!Array.isArray(incoming?.tasks) || !Array.isArray(incoming?.lists)) throw new Error("To-do Plus returned an invalid response.");
+    this.data={...fallback, ...incoming}; this.ready=true;
+    clearTimeout(this.midnight);
+    const delay=Date.parse(incoming.next_midnight)-Date.now()+300;
+    if(Number.isFinite(delay) && delay>0 && delay<2147483647) this.midnight=setTimeout(()=>this.refresh({quiet:true}), delay);
+    if(this.view.startsWith("list:") && !this.data.lists.some(x => x.id === this.view.slice(5))) this.view=this.config.view.startsWith("list:") ? "day" : this.config.view;
+  }
+  async refresh({quiet=false}={}){
+    if(!this._hass || this.loading || this.busy) return;
+    this.loading=true; const version=this.version;
+    if(!quiet && !this.ready){ this.error=""; this.render(); }
+    try {
+      const payload=await this._hass.callWS({type:"todo_plus/state"});
+      if(version===this.version && !this.busy){ this.apply(payload); this.error=""; }
+    } catch(e){ if(!quiet || !this.ready) this.error=e?.message || "Could not load To-do Plus."; }
+    finally { this.loading=false; this.render(); }
+  }
+  awaitAudio(){
+    if(!this.soundOn) return;
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+      this.audio??=new AC();
+      if(this.audio.state==="suspended") void this.audio.resume().catch(()=>{});
+    } catch {}
+  }
+  ding(){
+    if(!this.soundOn || this.audio?.state!=="running") return;
+    try{
+      const a=this.audio, t=a.currentTime;
+      [587.33,783.99].forEach((f,i)=>{
+        const o=a.createOscillator(), g=a.createGain(), s=t+i*.085;
+        o.type="sine"; o.frequency.value=f;
+        g.gain.setValueAtTime(.0001,s); g.gain.exponentialRampToValueAtTime(.09,s+.018); g.gain.exponentialRampToValueAtTime(.0001,s+.24);
+        o.connect(g); g.connect(a.destination); o.start(s); o.stop(s+.25);
+      });
+    } catch {}
+  }
+  async act(action, data, {ding=false, success="Changes saved."}={}){
+    if(this.busy || !this._hass) return false;
+    if(ding) this.awaitAudio();
+    this.busy=true; this.version++; this.error="";
+    try {
+      const response=await this._hass.callWS({type:"todo_plus/action", action, data});
+      this.apply(response); this.notice=success;
+      if(ding && response.ack?.completed_transition===true) this.ding();
+      return true;
+    } catch(e) {
+      this.error=e?.message || "Could not save. Please try again.";
+      return false;
+    } finally {
+      this.busy=false; this.render();
+    }
+  }
+  role(listId){ return this.data.lists.find(l => l.id===listId)?.role ?? "owner"; }
+  writable(listId){ return this.role(listId) !== "viewer"; }
+  smartMatch(t, v=this.view){
+    if(v==="day") return this.data.my_day.includes(t.id);
+    if(v==="important") return t.important;
+    if(v==="planned") return !!(t.due || t.reminder);
+    if(v==="assigned") return !!t.assigned_to && t.assigned_to===this._hass?.user?.id;
+    if(v==="done") return t.completed;
+    if(String(v).startsWith("list:")) return t.list_id===v.slice(5);
+    return true;
+  }
+  matchingTasks(){
+    return this.data.tasks.filter(t => this.smartMatch(t));
+  }
+  visibleTasks(){
+    const matched=this.matchingTasks();
+    const open=matched.filter(t => !t.completed);
+    const done=matched.filter(t => t.completed);
+    const rows=this.view==="done" || this.config.show_completed ? [...open, ...done] : open;
+    const limit=this.config.max_tasks;
+    return limit ? rows.slice(0, limit) : rows;
+  }
+  hiddenCount(){
+    const matched=this.matchingTasks();
+    const total=(this.view==="done" || this.config.show_completed) ? matched.length : matched.filter(t => !t.completed).length;
+    const shown=this.visibleTasks().length;
+    return Math.max(0, total-shown);
+  }
+  openCount(){ return this.matchingTasks().filter(t => !t.completed).length; }
+  headerTitle(){ return this.config.title.trim() || viewLabel(this.view, this.data.lists); }
+  defaultListId(){
+    if(String(this.view).startsWith("list:")) return this.view.slice(5);
+    const writable=this.data.lists.filter(l => this.writable(l.id));
+    return writable.find(l => l.is_default)?.id ?? writable[0]?.id ?? "";
+  }
+  taskMarkup(t){
+    const steps=t.steps??[], disabled=this.writable(t.list_id)?"":" disabled";
+    const meta=[];
+    if(this.config.show_meta){
+      const due=dueBadge(t, this.data.today); if(due) meta.push(due);
+      if(steps.length) meta.push('<span class="badge">'+steps.filter(x=>x.completed).length+"/"+steps.length+"</span>");
+      const list=this.data.lists.find(x=>x.id===t.list_id);
+      if(list && this.view!=="list:"+list.id) meta.push('<span class="badge">'+esc(list.name)+"</span>");
+    }
+    const expanded=this.expanded===t.id;
+    const details=expanded?'<div class="details">'+(t.notes?'<p>'+esc(t.notes)+'</p>':"<p>No notes.</p>")+(steps.length?'<ol class="steps">'+steps.map(s=>'<li>'+(s.completed?"✓ ":"")+esc(s.title)+"</li>").join("")+"</ol>":"")+"</div>":"";
+    return '<li class="row"><label class="tick"><input type="checkbox" data-complete="'+esc(t.id)+'" aria-label="'+esc((t.completed?"Reopen ":"Complete ")+t.title)+'"'+(t.completed?" checked":"")+disabled+'></label><button class="body" type="button" data-expand="'+esc(t.id)+'" aria-expanded="'+expanded+'"><span class="title '+(t.completed?"finished":"")+'">'+esc(t.title)+'</span>'+(meta.length?'<span class="meta">'+meta.join("")+"</span>":"")+"</button><button type=\"button\" class=\"star\" aria-pressed=\""+!!t.important+"\" aria-label=\""+esc("Important: "+t.title)+"\" data-star=\""+esc(t.id)+"\""+disabled+">"+icon(t.important?"star":"important")+"</button></li>"+(expanded?"<li>"+details+"</li>":"");
+  }
+  switcherMarkup(){
+    if(!this.config.show_view_switcher) return "";
+    const chips=[...smart.map(([v,,label]) => [v,label]), ...this.data.lists.map(l => ["list:"+l.id, l.name])];
+    return '<div class="switcher" role="tablist" aria-label="Task views">'+chips.map(([v,label]) => '<button type="button" class="chip" data-view="'+esc(v)+'" aria-pressed="'+(this.view===v)+'">'+esc(label)+"</button>").join("")+"</div>";
+  }
+  markup(){
+    const title=this.headerTitle();
+    const tasks=this.ready ? this.visibleTasks() : [];
+    const hidden=this.ready ? this.hiddenCount() : 0;
+    const empty=this.view==="day" ? "No tasks in My Day yet." : this.view==="done" ? "No completed tasks yet." : "Nothing to do here yet.";
+    let body="";
+    if(!this.ready){
+      body=this.loading || !this.error ? '<p class="status">Loading tasks…</p>' : '<p class="status">Tasks are unavailable. Open To-do Plus or try again.</p>';
+    } else if(!tasks.length){
+      body='<div class="empty">'+esc(empty)+"</div>";
+    } else {
+      body='<ul class="rows">'+tasks.map(t => this.taskMarkup(t)).join("")+"</ul>"+(hidden?'<p class="more">'+hidden+" more in the full panel</p>":"");
+    }
+    const add=this.ready && this.config.show_quick_add && this.view!=="done" && this.defaultListId() && this.writable(this.defaultListId())
+      ? '<form class="addbar"><input name="title" aria-label="New task title" placeholder="Add a task — try due tomorrow" maxlength="300" data-key="add" value="'+esc(this.addDraft)+'"><button class="add" type="submit">Add</button></form><div class="quick" data-quick hidden></div>'
+      : "";
+    return '<style>'+cardStyle+'</style><ha-card><div class="card'+(this.config.compact?" compact":"")+'"><header class="head"><h2>'+esc(title)+'</h2><span class="pill-count" aria-label="'+this.openCount()+' open tasks">'+this.openCount()+'</span>'+(this.config.show_open_panel?'<button type="button" class="icon-btn" data-open-panel title="Open full panel" aria-label="Open full panel">'+icon("open")+"</button>":"")+'</header>'+this.switcherMarkup()+'<span class="sr" role="status">'+esc(this.notice)+"</span>"+(this.error?'<div class="alert" role="alert">'+esc(this.error)+"</div>":"")+add+body+"</div></ha-card>";
+  }
+  render(){
+    const root=this.shadowRoot;
+    if(!root || typeof root.querySelector !== "function") return;
+    const active=root.activeElement, key=active?.dataset?.key, cursor=active?.selectionStart;
+    const draft=root.querySelector?.(".addbar input")?.value;
+    if(typeof draft === "string") this.addDraft=draft;
+    if(typeof root.innerHTML !== "string" && root.innerHTML == null) return;
+    try { root.innerHTML=this.markup(); } catch { return; }
+    this.bind(root);
+    if(key){
+      const next=Array.from(root.querySelectorAll("[data-key]")||[]).find(e => e.dataset.key===key);
+      if(next){ next.focus?.({preventScroll:true}); if(cursor!=null) try{ next.setSelectionRange(cursor,cursor);}catch{} }
+    }
+  }
+  bind(root){
+    root.querySelector("[data-open-panel]")?.addEventListener("click", () => this.openPanel());
+    root.querySelectorAll("[data-view]").forEach(btn => btn.addEventListener("click", () => { this.view=btn.dataset.view; this.expanded=null; this.render(); }));
+    root.querySelectorAll("[data-expand]").forEach(btn => btn.addEventListener("click", () => { this.expanded=this.expanded===btn.dataset.expand?null:btn.dataset.expand; this.render(); }));
+    root.querySelectorAll("[data-star]").forEach(btn => btn.addEventListener("click", () => this.toggleStar(btn.dataset.star)));
+    root.querySelectorAll("input[data-complete]").forEach(box => box.addEventListener("change", async () => {
+      box.disabled=true;
+      const complete=box.checked;
+      const ok=await this.completeTask(box.dataset.complete, complete);
+      if(!ok && box.isConnected){ box.checked=!complete; box.disabled=false; }
+    }));
+    const form=root.querySelector(".addbar");
+    if(!form) return;
+    const field=form.querySelector("input[name=title]"), quick=root.querySelector("[data-quick]");
+    const paint=()=>{
+      const parsed=quickCapture(field.value, this.data.today);
+      if(!quick) return;
+      quick.hidden=!parsed;
+      quick.innerHTML=parsed ? '<button type="button">Add with due date '+esc(shortDate(parsed.due))+"</button> · Enter uses this date" : "";
+      if(parsed) quick.querySelector("button").onclick=() => this.quickAdd(field.value, parsed);
+    };
+    field?.addEventListener("input", () => { this.addDraft=field.value; paint(); });
+    paint();
+    form.addEventListener("submit", e => {
+      e.preventDefault();
+      const parsed=quickCapture(field.value, this.data.today);
+      void this.quickAdd(field.value, parsed);
+    });
+  }
+  openPanel(){
+    const path="/todo-plus";
+    try {
+      if(this._hass?.navigate) this._hass.navigate(path);
+      else {
+        window.history?.pushState?.(null, "", path);
+        window.dispatchEvent?.(new Event("location-changed"));
+      }
+    } catch { window.location.href=path; }
+  }
+  async completeTask(taskId, completed){
+    return this.act("update_task", {task_id:taskId, changes:{completed}}, {ding:completed, success:completed?"Task completed.":"Task reopened."});
+  }
+  async toggleStar(taskId){
+    const task=this.data.tasks.find(t => t.id===taskId);
+    if(!task) return false;
+    return this.act("update_task", {task_id:taskId, changes:{important:!task.important}}, {success:task.important?"Importance removed.":"Marked important."});
+  }
+  async quickAdd(raw, parsed=null){
+    const text=String(raw||"").trim();
+    const title=(parsed?.title || text).trim();
+    const listId=this.defaultListId();
+    if(!title || !listId) return false;
+    const data={list_id:listId, title};
+    if(parsed?.due) data.due=parsed.due;
+    if(this.view==="day"){ data.my_day=true; data.date=this.data.today; }
+    if(this.view==="important") data.important=true;
+    const ok=await this.act("create_task", data, {success:"Task added."});
+    if(ok) this.addDraft="";
+    return ok;
+  }
+}
+
+class TodoPlusCardEditor extends HTMLElement {
+  constructor(){
+    super();
+    this.attachShadow({mode:"open"});
+    this._config=normalizeCardConfig({});
+    this._lists=[];
+    this._loading=false;
+  }
+  setConfig(config){
+    this._config=normalizeCardConfig(config || {});
+    this.render();
+  }
+  set hass(hass){
+    this._hass=hass;
+    if(!this._lists.length && !this._loading) void this.loadLists();
+    else this.render();
+  }
+  get hass(){ return this._hass; }
+  async loadLists(){
+    if(!this._hass?.callWS) return;
+    this._loading=true;
+    try {
+      const payload=await this._hass.callWS({type:"todo_plus/state"});
+      this._lists=Array.isArray(payload?.lists) ? payload.lists : [];
+    } catch { this._lists=[]; }
+    finally { this._loading=false; this.render(); }
+  }
+  viewOptions(){
+    const current=this._config.view;
+    const smartOpts=smart.map(([v,,label]) => '<option value="'+esc(v)+'"'+(current===v?" selected":"")+">"+esc(label)+"</option>").join("");
+    const listOpts=this._lists.map(l => '<option value="list:'+esc(l.id)+'"'+(current==="list:"+l.id?" selected":"")+">"+esc(l.name)+"</option>").join("");
+    const missing=current.startsWith("list:") && !this._lists.some(l => "list:"+l.id===current)
+      ? '<option value="'+esc(current)+'" selected>Saved list</option>' : "";
+    return smartOpts + (listOpts || missing ? '<optgroup label="Your lists">'+(listOpts||missing)+"</optgroup>" : "");
+  }
+  markup(){
+    const c=this._config;
+    const toggle=(name, label, on) => '<label><input type="checkbox" data-field="'+name+'"'+(on?" checked":"")+"> "+label+"</label>";
+    return '<style>'+cardStyle+'</style><div class="editor">'+
+      '<label>View or list<select data-field="view">'+this.viewOptions()+'</select></label>'+
+      '<label>Header title<input type="text" data-field="title" maxlength="80" placeholder="'+esc(viewLabel(c.view, this._lists))+'" value="'+esc(c.title)+'"></label>'+
+      '<label>Max visible tasks<select data-field="max_tasks">'+[["5","5"],["10","10"],["20","20"],["0","All"]].map(([v,l]) => '<option value="'+v+'"'+(String(c.max_tasks)===v || (v==="0" && !c.max_tasks)?" selected":"")+">"+l+"</option>").join("")+"</select></label>"+
+      '<div class="toggles">'+
+        toggle("show_quick_add","Show quick-add bar", c.show_quick_add)+
+        toggle("show_completed","Show completed tasks", c.show_completed)+
+        toggle("compact","Compact mode", c.compact)+
+        toggle("show_meta","Show due dates & checklist progress", c.show_meta)+
+        toggle("show_open_panel",'Show "Open full panel" button', c.show_open_panel)+
+        toggle("show_view_switcher","Show view switcher", c.show_view_switcher)+
+      "</div></div>";
+  }
+  render(){
+    const root=this.shadowRoot;
+    if(!root) return;
+    try { root.innerHTML=this.markup(); } catch { return; }
+    root.querySelectorAll("[data-field]").forEach(el => {
+      const event=el.tagName==="SELECT" || el.type==="checkbox" ? "change" : "input";
+      el.addEventListener(event, () => this.changed(el));
+    });
+  }
+  changed(el){
+    const field=el.dataset.field;
+    const next={...this._config};
+    if(el.type==="checkbox") next[field]=el.checked;
+    else if(field==="max_tasks") next.max_tasks=normalizeMaxTasks(el.value);
+    else next[field]=el.value;
+    this._config=normalizeCardConfig(next);
+    this.dispatchEvent(new CustomEvent("config-changed", {detail:{config:this._config}, bubbles:true, composed:true}));
+  }
+}
+
+if(!customElements.get("todo-plus-card")) customElements.define("todo-plus-card", TodoPlusCard);
+if(!customElements.get("todo-plus-card-editor")) customElements.define("todo-plus-card-editor", TodoPlusCardEditor);
+window.customCards??=[];
+if(!window.customCards.some(x => x.type==="todo-plus-card")){
+  window.customCards.push({
+    type: "todo-plus-card",
+    name: "To-do Plus",
+    description: "My Day, smart lists, quick add, and one-tap complete or star.",
+    preview: true,
+    documentationURL: CARD_DOC_URL,
+  });
+}
+window.todoPlusNormalizeCardConfig=normalizeCardConfig;
+window.todoPlusCardDefaults=CARD_DEFAULTS;
+
