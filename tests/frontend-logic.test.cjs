@@ -6,9 +6,9 @@ const path=require("node:path");
 const js=fs.readFileSync(path.join(__dirname,"../custom_components/todo_plus/frontend/todo-plus-card.js"),"utf8");
 function load(){
   const elements=new Map();
-  const context=vm.createContext({HTMLElement:class{attachShadow(){this.shadowRoot={querySelector(){return undefined}}}},customElements:{get:k=>elements.get(k),define:(k,v)=>elements.set(k,v)},window:{},clearTimeout,setTimeout,Intl,Date,localStorage:{getItem(){return null}}});
+  const context=vm.createContext({HTMLElement:class{attachShadow(){this.shadowRoot={querySelector(){return undefined}}}},customElements:{get:k=>elements.get(k),define:(k,v)=>elements.set(k,v)},window:{},document:{createElement(){return {}}},clearTimeout,setTimeout,Intl,Date,localStorage:{getItem(){return null}}});
   new vm.Script(js,{filename:"todo-plus-card.js"}).runInContext(context);
-  const item=new (elements.get("todo-plus-card"))();
+  const item=new (elements.get("todo-plus-panel"))();
   item.render=()=>{};
   return {item,elements,window:context.window};
 }
@@ -17,7 +17,11 @@ const data={today:"2026-11-22", lists:[{id:"l",name:"Shop",role:"owner",group_id
 test("registers both card and sidebar panel",()=>{
   const {elements,window}=load();
   assert.ok(elements.has("todo-plus-card")); assert.ok(elements.has("todo-plus-panel"));
+  assert.ok(elements.has("todo-plus-card-editor"));
   assert.equal(window.customCards[0].type,"todo-plus-card");
+  assert.equal(window.customCards[0].name,"To-do Plus");
+  assert.equal(window.customCards[0].preview,true);
+  assert.match(window.customCards[0].documentationURL,/ha-todo-plus/);
 });
 test("keeps references and resets My Day only upon backend date change",()=>{
   const {item}=load();

@@ -27,6 +27,7 @@
   <img src="docs/media/my-day.png" alt="My Day workspace with fictional household tasks" width="420">
   <img src="docs/media/task-details.png" alt="Task details with checklist, notes, and due date" width="420">
   <img src="docs/media/import-from-ha.png" alt="Import from HA dialog listing todo entities" width="420">
+  <img src="docs/media/dashboard-card.png" alt="To-do Plus dashboard card with My Day tasks" width="420">
 </p>
 
 To-do Plus lives in your Home Assistant sidebar. Tasks stay on your instance. There is no Microsoft account, cloud task store, or external asset host.
@@ -41,7 +42,7 @@ This project is independent of Microsoft To Do. The smart-list layout will feel 
 - **Checklists** add checkable steps to a task. Completing a step does not complete the parent task.
 - **Task details** include notes, tags, due dates, reminders, repeats, and assignees. Search covers titles, notes, tags, and steps.
 - **Due dates on the calendar** appear as all-day events on the read-only entity `calendar.to_do_plus_due_dates` (friendly name **To Do Plus due dates**). Each list starts with calendar export **off**. The list owner must opt in.
-- **Native sidebar panel** registers **To-do Plus** in Home Assistant. An optional Lovelace card is also available.
+- **Native sidebar panel** registers **To-do Plus** in Home Assistant. A Lovelace dashboard card is registered automatically and appears in **Add Card**.
 - **100% local storage** uses Home Assistant sign-in and a private HA store. No cloud account is required.
 - **Same-instance sharing** lets a list owner share with other Home Assistant users on this installation.
 - **Import from HA** copies existing `todo.*` lists into To-do Plus in one step. Original Home Assistant lists stay unchanged.
@@ -129,9 +130,20 @@ Marking a task done removes it from the due-date feed. This calendar does not re
 
 Each list starts with calendar export **off**. The list owner can publish anonymous **Task due** entries or opt in to task titles. HA calendar permissions may show those entries beyond To-do Plus list members. Notes, steps, and assignees are not exported.
 
-### Optional dashboard card
+### Dashboard card
 
-Add a **JavaScript module** Lovelace resource at `/todo_plus_static/todo-plus-card.js`, then add a manual card of type `custom:todo-plus-card`.
+After To-do Plus is set up, the dashboard card is available with no extra resource or YAML step.
+
+1. Open a dashboard and choose **Add Card**.
+2. Search for **To-do Plus**. The picker shows a live preview.
+3. Add the card, then use the visual editor to choose a smart view or custom list, an optional header title, and display options.
+
+The card includes a quick-add bar (including suggestions such as `due tomorrow` or `due next Friday`), one-tap complete and star, due-date and checklist badges, and a button that opens the full `/todo-plus` panel. Existing `custom:todo-plus-card` YAML continues to work. YAML-mode dashboards load the same module automatically.
+
+<p align="center">
+  <img src="docs/media/dashboard-card.png" alt="To-do Plus Lovelace card showing My Day with fictional household tasks" width="420">
+  <img src="docs/media/card-editor.png" alt="Visual editor for the To-do Plus dashboard card" width="420">
+</p>
 
 ### Backup and storage
 

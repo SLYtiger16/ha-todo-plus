@@ -3,17 +3,19 @@ from __future__ import annotations
 
 from importlib import import_module
 import logging
-from pathlib import Path
 
 from .domain import TaskError
+from .frontend import (
+    FRONTEND_VERSION,
+    async_setup_frontend,
+    async_unload_frontend,
+    card_module_url,
+)
 from .ha_import import collect_sources, discover_lists, normalize_entity_ids
 from .service import TaskService
 
 DOMAIN = "todo_plus"
 PANEL_ROUTE = "todo-plus"
-STATIC_ROUTE = "/todo_plus_static"
-FRONTEND_FILE = "todo-plus-card.js"
-FRONTEND_VERSION = "0.2.0"
 _LOGGER = logging.getLogger(__name__)
 
 try:
@@ -138,7 +140,6 @@ async def async_setup(hass, config) -> bool:
 async def async_setup_entry(hass, entry) -> bool:
     """Open the shared local store and register the authenticated sidebar panel."""
     from homeassistant.components import panel_custom
-    from homeassistant.components.http import StaticPathConfig
     from homeassistant.exceptions import ConfigEntryError
     from homeassistant.helpers.storage import Store
 
@@ -159,13 +160,7 @@ async def async_setup_entry(hass, entry) -> bool:
     except (TaskError, ValueError, OSError) as err:
         raise ConfigEntryError("Unable to read the existing To-do Plus store") from err
 
-    if not settings.get("static_registered"):
-        frontend = Path(__file__).parent / "frontend"
-        await hass.http.async_register_static_paths([
-            StaticPathConfig(f"{STATIC_ROUTE}/{name}", str(frontend / name), False)
-            for name in (FRONTEND_FILE, "quick-capture.mjs")
-        ])
-        settings["static_registered"] = True
+    await async_setup_frontend(hass)
 
     settings["service"] = service
     try:
@@ -176,7 +171,7 @@ async def async_setup_entry(hass, entry) -> bool:
             webcomponent_name="todo-plus-panel",
             sidebar_title="To-do Plus",
             sidebar_icon="mdi:checkbox-marked-circle-outline",
-            module_url=f"{STATIC_ROUTE}/{FRONTEND_FILE}?v={FRONTEND_VERSION}",
+            module_url=card_module_url(),
             require_admin=False,
         )
     except Exception:
@@ -197,4 +192,5 @@ async def async_unload_entry(hass, entry) -> bool:
         return False
     hass.data[DOMAIN].pop("service", None)
     frontend.async_remove_panel(hass, PANEL_ROUTE)
+    await async_unload_frontend(hass)
     return True

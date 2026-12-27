@@ -61,11 +61,12 @@ const html = `<!doctype html>
 <style>
   html,body{margin:0;background:#eef3f8;color:#203246;font-family:"Segoe UI",system-ui,sans-serif}
   .shell{max-width:1120px;margin:0 auto;padding:18px}
-  todo-plus-card{display:block;min-height:720px;background:#fff;border-radius:18px;box-shadow:0 16px 40px #18324a22}
+  todo-plus-panel,todo-plus-card,todo-plus-card-editor{display:block}
+  todo-plus-panel{min-height:720px;background:#fff;border-radius:18px;box-shadow:0 16px 40px #18324a22}
   ha-icon{display:inline-flex;width:19px;height:19px;align-items:center;justify-content:center}
   ha-icon svg{width:19px;height:19px;fill:currentColor}
 </style>
-<todo-plus-card></todo-plus-card>
+<todo-plus-panel></todo-plus-panel>
 <script>
 customElements.define("ha-icon", class extends HTMLElement {
   connectedCallback(){
@@ -105,7 +106,7 @@ import "/todo-plus-card.js";
 const fixture = ${JSON.stringify(fixture)};
 const haLists = ${JSON.stringify(haLists)};
 window.AudioContext=class{constructor(){this.state="running";this.currentTime=0;this.destination={};}createOscillator(){return {frequency:{},connect(){},start(){},stop(){}}}createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}};
-const card=document.querySelector("todo-plus-card");
+const card=document.querySelector("todo-plus-panel");
 card.setConfig({});
 card.hass={user:{id:"demo-user",name:"Demo Planner"},callWS:async req=>{
   if(req.type==="todo_plus/state") return structuredClone(fixture);

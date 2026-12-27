@@ -18,7 +18,7 @@ class Store:
 class ManifestWiringTests(unittest.TestCase):
     def test_config_schema_is_defined_for_config_entry_setup(self):
         self.assertTrue(hasattr(todo_plus, "CONFIG_SCHEMA"))
-        self.assertEqual(todo_plus.FRONTEND_VERSION, "0.2.0")
+        self.assertEqual(todo_plus.FRONTEND_VERSION, "0.3.0")
 
 
 class WiringTests(unittest.IsolatedAsyncioTestCase):
@@ -28,19 +28,28 @@ class WiringTests(unittest.IsolatedAsyncioTestCase):
         unload = AsyncMock(return_value=True)
         paths = AsyncMock()
         components = ModuleType("homeassistant.components")
+        extra_js = []
         components.panel_custom = SimpleNamespace(async_register_panel=panel)
-        components.frontend = SimpleNamespace(async_remove_panel=lambda *a: None)
+        components.frontend = SimpleNamespace(
+            async_remove_panel=lambda *a: None,
+            add_extra_js_url=lambda hass, url: extra_js.append(url),
+            remove_extra_js_url=lambda hass, url: extra_js.remove(url) if url in extra_js else None,
+        )
         modules = {
             "homeassistant": ModuleType("homeassistant"),
             "homeassistant.components": components,
+            "homeassistant.components.frontend": components.frontend,
             "homeassistant.components.http": SimpleNamespace(StaticPathConfig=lambda *args: args),
             "homeassistant.exceptions": SimpleNamespace(ConfigEntryError=type("ConfigEntryError", (Exception,), {})),
             "homeassistant.helpers": ModuleType("homeassistant.helpers"),
             "homeassistant.helpers.storage": SimpleNamespace(Store=Store),
+            "homeassistant.const": SimpleNamespace(EVENT_HOMEASSISTANT_STARTED="homeassistant_started"),
         }
         harness = SimpleNamespace(data={}, config=SimpleNamespace(time_zone="America/Chicago"),
                                   http=SimpleNamespace(async_register_static_paths=paths),
+                                  is_running=True,
                                   config_entries=SimpleNamespace(async_forward_entry_setups=forward, async_unload_platforms=unload))
+        harness.extra_js = extra_js
         return harness, modules, panel, forward, unload, paths
 
     async def test_setup_wires_both_assets_calendar_and_panel(self):
@@ -52,6 +61,8 @@ class WiringTests(unittest.IsolatedAsyncioTestCase):
                 "/todo_plus_static/todo-plus-card.js", "/todo_plus_static/quick-capture.mjs",
             ])
             self.assertEqual(panel.await_args.kwargs["webcomponent_name"], "todo-plus-panel")
+            self.assertEqual(panel.await_args.kwargs["module_url"], "/todo_plus_static/todo-plus-card.js?v=0.3.0")
+            self.assertEqual(hass.extra_js, ["/todo_plus_static/todo-plus-card.js?v=0.3.0"])
             self.assertIn("service", hass.data["todo_plus"])
             self.assertTrue(await todo_plus.async_unload_entry(hass, "entry"))
             unload.assert_awaited_once_with("entry", ["calendar"])
