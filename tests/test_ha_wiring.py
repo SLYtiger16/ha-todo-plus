@@ -15,6 +15,12 @@ class Store:
         return None
 
 
+class ManifestWiringTests(unittest.TestCase):
+    def test_config_schema_is_defined_for_config_entry_setup(self):
+        self.assertTrue(hasattr(todo_plus, "CONFIG_SCHEMA"))
+        self.assertEqual(todo_plus.FRONTEND_VERSION, "0.1.2")
+
+
 class WiringTests(unittest.IsolatedAsyncioTestCase):
     def mocks(self, failure=False):
         panel = AsyncMock()
