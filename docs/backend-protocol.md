@@ -53,6 +53,6 @@ Recurrence accepts `{frequency,interval,timezone?}`, with daily, weekdays, weekl
 
 Owner-only `calendar_visibility` is `off` (default), `busy` (shows “Task due”), or `title` (shares the title). Export contains only open due tasks on explicitly opted-in lists, with no notes, steps, tags, or people. The HA calendar entity is not protected by this integration's per-user list ACL; calendar viewers may see opted-in information. Use `busy` to avoid sharing task titles. External calendar bindings are separate and read-only as far as this integration is concerned.
 
-## Compatibility note (0.1.1)
+## Compatibility note (0.1.2)
 
 The WebSocket commands use the marker classes from the schema engine behind Core's exported `websocket_api.BASE_COMMAND_MESSAGE_SCHEMA` rather than assuming that a library's installation makes it the active validator. This covers the Voluptuous contract in Core 2026.9 and the Probatio contract in Core 2026.10/2026.11. The integration has not been installed against those Core releases in this workspace.

@@ -1,39 +1,86 @@
 # To-do Plus for Home Assistant
 
-A local, independent Home Assistant task manager inspired by Microsoft To Do. No Microsoft account, tokens, external assets, or cloud task storage. This is a development preview, not a claim of full Microsoft feature parity or a HACS release.
+![To-do Plus icon](custom_components/todo_plus/brand/icon.png)
 
-## The daily workflow
+A local Home Assistant task manager with My Day, nested lists, checkable steps, and an opt-in due-date calendar. Tasks stay on your Home Assistant instance. There is no Microsoft account, cloud task store, or external asset host.
 
-Open **To-do Plus → My Day**. Use **Build your day** and choose tasks from existing lists. This adds references to the original tasks, not copies. At midnight in the configured timezone, yesterday’s selection drops out of the view. No source task is reset, completed, deleted, or moved by rollover. Unfinished selections can be picked again from suggestions. Checking a task off from My Day updates the source task.
+This project is independent of Microsoft To Do. It is not a claim of full Microsoft feature parity.
 
-Use **New group** and **New list** for list organization. Open a task to edit metadata or add checkable steps. Star a task to put it in **Important** without moving it. The completion sound belongs to the device and user; use the volume button to mute it. Some browsers require a user interaction before playing audio.
+## Features
+
+- **My Day** selects existing tasks without copying them. At local midnight, yesterday’s selection drops out of the view. Source tasks are not reset, completed, deleted, or moved.
+- **Groups and lists** organize work. Open a task to edit notes, tags, due dates, reminders, repeats, assignees, and checkable steps.
+- **Important** stars a task without moving it out of its list.
+- **Sharing** stays inside the same Home Assistant installation and uses existing HA users.
+- **Due-date calendar** publishes outstanding dated tasks as all-day events. Each list is off by default; the list owner must opt in.
+- **Completion sound** plays on the current device after a confirmed completion. Use the volume control to mute it. Some browsers require a user interaction before audio can play.
+- **Local storage** uses Home Assistant sign-in and a private HA store. Removing the integration does not delete tasks; keep that store in HA backups.
+
+## Requirements
+
+- Home Assistant Core **2026.11.0** or newer
+- HACS, or a manual copy of `custom_components/todo_plus/`
 
 ## Installation
 
-Start with a disposable Home Assistant Core 2026.11 or newer and synthetic tasks. A release repository must be publicly available before it can be added from a link. Once available, use **Settings → Marketplace → Add from link**, select **Integration**, install the preview, then add **To-do Plus** under **Settings → Devices & services**. The link route is distinct from being listed in the default catalog. See the [Marketplace release checklist](docs/marketplace-release.md).
+### HACS
 
-### Manual preview install
+Once this repository is in the default catalog, search for **To-do Plus** in HACS and install it.
 
-1. Back up the test HA config. Copy the repository's `custom_components/todo_plus/` to `/config/custom_components/todo_plus/` on that instance, preserving files and the subfolders. Restart Home Assistant.
-2. In **Settings → Devices & services → Add integration**, search for **To-do Plus** and add it. Open the new sidebar panel.
-3. For an optional dashboard card, add a **JavaScript module** Lovelace resource at `/todo_plus_static/todo-plus-card.js` and add a manual card of type `custom:todo-plus-card`. Use the same bundle URL as the panel if your browser reports a duplicate registration.
-4. Try it with synthetic tasks and two HA accounts before storing real household obligations. Existing HA and shopping lists are separate and are not migrated, rewritten, or deleted.
+Until then, add it as a custom repository:
 
-The app uses HA sign-in and its own local store. Its list access controls are enforced by its WebSocket service; a shared kiosk should use a dedicated non-admin HA account. Any administrator with filesystem access to HA can access that store. Removing the integration does not delete its tasks; keep the local store in HA backups.
+1. Open HACS.
+2. Open the overflow menu and choose **Custom repositories**.
+3. Add `https://github.com/SLYtiger16/ha-todo-plus` with category **Integration**.
+4. Install **To-do Plus**.
+5. Restart Home Assistant.
+6. Go to **Settings → Devices & services → Add integration**, search for **To-do Plus**, and add it.
 
-## Put due dates beside regular calendars
+[![Open your Home Assistant instance and add this repository to HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=SLYtiger16&repository=ha-todo-plus&category=integration)
 
-The integration adds a read-only calendar named **To Do Plus due dates**. In HA’s Calendar or calendar dashboard card, add its actual entity ID alongside existing calendars. It publishes outstanding, dated tasks as all-day events. Marking a task done removes it from the due-date feed. This does not read or write Google, Outlook, or other external calendars.
+On Home Assistant 2026.11 and newer, the same repository can also be added from **Settings → Marketplace → Add from link**. Choose **Integration**. Catalog listing and link installs are separate: a public GitHub release is required for default-catalog submission.
 
-Each list is **off** by default. The list owner must opt in to anonymous **Task due** entries or explicitly opt in to publishing task titles. HA's calendar permissions may make these entries visible beyond the To-do Plus list members. Only enable the feed for lists you intend to show at that level. No notes, task steps, or assignees are exported. Calendar event attributes are excluded from the standard HA Recorder state history, but automations or other clients may retain events they have already received; turning visibility off is not a recall.
+### Manual install
 
-## What is not in this preview
+1. Copy this repository’s `custom_components/todo_plus/` folder to `/config/custom_components/todo_plus/`, including `brand/`, `frontend/`, and `translations/`.
+2. Restart Home Assistant.
+3. In **Settings → Devices & services → Add integration**, search for **To-do Plus** and add it. Open the new sidebar panel.
+4. Optional dashboard card: add a **JavaScript module** Lovelace resource at `/todo_plus_static/todo-plus-card.js`, then add a manual card of type `custom:todo-plus-card`.
 
-The reminder field and in-app reminder prompts do not yet deliver background phone notifications when the panel is closed. Binary attachments, rich-text editing, deleted-item recovery, native phone widgets, Microsoft account sync and flagged mail, and automatic migration of existing HA tasks are not included. Sharing is within the same Home Assistant installation, not by public invitation links. See the roadmap for the full target.
+Try the integration with synthetic tasks and two HA accounts before storing real household obligations. Existing HA to-do and shopping lists are left unchanged.
+
+## Configuration and usage
+
+To-do Plus has a UI config flow and no YAML options. After setup:
+
+1. Open **To-do Plus → My Day**.
+2. Use **Build your day** to choose tasks from existing lists.
+3. Use **New group** and **New list** to organize lists.
+4. Open a task to edit metadata or add steps.
+5. Star a task to show it in **Important**.
+
+The app uses HA sign-in. List access is enforced by its WebSocket service. A shared kiosk should use a dedicated non-admin HA account. Any administrator with filesystem access to HA can read the local store.
+
+### Due dates beside regular calendars
+
+The integration adds a read-only calendar named **To Do Plus due dates**. In HA’s Calendar or a calendar dashboard card, add that entity beside existing calendars. Marking a task done removes it from the due-date feed. This does not read or write Google, Outlook, or other external calendars.
+
+Each list starts with calendar export **off**. The list owner can publish anonymous **Task due** entries or opt in to task titles. HA calendar permissions may show those entries beyond To-do Plus list members. Notes, steps, and assignees are not exported. Calendar event attributes are excluded from standard HA Recorder history, but automations or other clients may retain events they already received.
+
+## Current limitations
+
+The reminder field and in-app reminder prompts do not yet deliver background phone notifications when the panel is closed. Binary attachments, rich-text editing, deleted-item recovery, native phone widgets, Microsoft account sync, flagged mail, and automatic migration of existing HA tasks are not included. Sharing is within the same Home Assistant installation, not by public invitation links. See the [roadmap](docs/roadmap.md) for the longer-term target.
 
 ## Verification
 
-Run `python -m unittest discover -s tests -v` and `node --test tests/*.test.mjs tests/*.test.cjs` from the repository root. The optional browser smoke test, `node tests/frontend-smoke.cjs`, requires Playwright and Chromium. Development tests do not substitute for installing and testing on a separate HA instance. See the [feature roadmap and acceptance criteria](docs/roadmap.md).
+From the repository root:
+
+```bash
+python -m unittest discover -s tests -v
+node --test tests/*.test.mjs tests/*.test.cjs
+```
+
+The optional browser smoke test, `node tests/frontend-smoke.cjs`, requires Playwright and Chromium. Development tests do not replace installing and testing on a separate HA instance.
 
 Not a Microsoft product. No Microsoft branding, account integration, or audio assets.
 

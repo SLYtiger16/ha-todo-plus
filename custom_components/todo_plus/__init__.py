@@ -12,8 +12,18 @@ DOMAIN = "todo_plus"
 PANEL_ROUTE = "todo-plus"
 STATIC_ROUTE = "/todo_plus_static"
 FRONTEND_FILE = "todo-plus-card.js"
-FRONTEND_VERSION = "0.1.1"
+FRONTEND_VERSION = "0.1.2"
 _LOGGER = logging.getLogger(__name__)
+
+try:
+    from homeassistant.helpers.config_validation import (
+        config_entry_only_config_schema as _config_entry_only_config_schema,
+    )
+except ImportError:  # Repository unit tests run without Home Assistant installed.
+    def _config_entry_only_config_schema(domain: str):
+        return {domain: dict}
+
+CONFIG_SCHEMA = _config_entry_only_config_schema(DOMAIN)
 
 
 def _websocket_markers(websocket_api):
