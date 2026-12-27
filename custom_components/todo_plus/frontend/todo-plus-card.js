@@ -1,7 +1,22 @@
 let quickCapture = () => null;
 void import("./quick-capture.mjs").then(m=>{quickCapture=m.parseQuickCapture;}).catch(()=>{});
 const esc = (v = "") => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-const icons = {today:"mdi:weather-sunny",important:"mdi:star-outline",planned:"mdi:calendar-blank-outline",all:"mdi:format-list-bulleted",assigned:"mdi:account-check-outline",done:"mdi:check-all",list:"mdi:format-list-checkbox",group:"mdi:folder-outline",plus:"mdi:plus",menu:"mdi:menu",close:"mdi:close",more:"mdi:dots-horizontal",refresh:"mdi:refresh",search:"mdi:magnify",volume:"mdi:volume-high",mute:"mdi:volume-off",expand:"mdi:chevron-down",collapse:"mdi:chevron-right",star:"mdi:star",check:"mdi:check",info:"mdi:information-outline",tag:"mdi:tag-outline",bulb:"mdi:lightbulb-on-outline"};
+const icons = {today:"mdi:weather-sunny",important:"mdi:star-outline",planned:"mdi:calendar-blank-outline",all:"mdi:format-list-bulleted",assigned:"mdi:account-check-outline",done:"mdi:check-all",list:"mdi:format-list-checkbox",group:"mdi:folder-outline",plus:"mdi:plus",menu:"mdi:menu",close:"mdi:close",more:"mdi:dots-horizontal",refresh:"mdi:refresh",search:"mdi:magnify",volume:"mdi:volume-high",mute:"mdi:volume-off",expand:"mdi:chevron-down",collapse:"mdi:chevron-right",star:"mdi:star",check:"mdi:check",info:"mdi:information-outline",tag:"mdi:tag-outline",bulb:"mdi:lightbulb-on-outline",import:"mdi:import"};
+const importSummary = (ack = {}) => {
+  const lists = Number(ack.lists_imported||0) + Number(ack.lists_reused||0);
+  const tasks = Number(ack.tasks_imported||0);
+  const skipped = Number(ack.tasks_skipped||0);
+  const failed = Array.isArray(ack.failed) ? ack.failed.length : 0;
+  let text = "Imported "+lists+" list"+(lists===1?"":"s")+", "+tasks+" task"+(tasks===1?"":"s");
+  if(skipped) text += ", skipped "+skipped+" already imported";
+  if(failed) text += ", "+failed+" list"+(failed===1?"":"s")+" could not be read";
+  return text + ".";
+};
+const importListMeta = (list, includeCompleted=false) => {
+  const open = Number(list?.open||0), done = Number(list?.completed||0);
+  if(list && list.available===false) return "Unavailable";
+  return includeCompleted ? open+" open · "+done+" completed" : open+" open";
+};
 const icon = name => '<ha-icon aria-hidden="true" icon="' + icons[name] + '"></ha-icon>';
 const smart = [["day","today","My Day"],["important","important","Important"],["planned","planned","Planned"],["assigned","assigned","Assigned to me"],["all","all","All tasks"],["done","done","Completed"]];
 const fallback = {lists:[],groups:[],tasks:[],my_day:[],suggestions:[],today:""};
@@ -27,7 +42,7 @@ const style = `
 .sidebar{background:var(--soft);padding:16px 10px;border-right:1px solid var(--line);min-width:0}.brand{padding:4px 8px 14px;color:var(--accent);font-weight:750;letter-spacing:.02em}.brand span{font-size:.72rem;color:var(--muted);display:block;font-weight:500}.nav{display:flex;width:100%;align-items:center;gap:9px;text-align:left;min-height:38px;padding:7px 8px;border-radius:9px}.nav span,.tree-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nav:hover,.tool:hover,.row:hover{background:var(--soft)} .sidebar .nav:hover,.tree .tool:hover{background:var(--strong)} .nav[aria-current=true]{background:var(--strong);font-weight:700}.count{color:var(--muted);margin-inline-start:auto;flex:0 0 auto;font-size:.75rem}.section{font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--muted);font-weight:750;padding:15px 8px 5px}.tree{display:flex;align-items:center;min-width:0;padding-inline-start:calc(var(--depth)*9px);}.tree .nav{width:auto;flex:1}.tool{width:39px;height:39px;border-radius:10px;display:inline-grid;place-items:center;flex:0 0 auto}.tool.mini{width:29px;height:34px}.side-actions{display:flex;flex-wrap:wrap;gap:5px;padding:8px 4px}.pill,.primary,.secondary{padding:8px 11px;min-height:38px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:6px}.pill,.secondary{background:var(--soft);border:1px solid var(--line)}.primary{background:var(--accent);color:var(--text-primary-color,#fff);font-weight:700}.pill:hover,.secondary:hover{background:var(--strong)}.pill[aria-pressed=true]{background:var(--strong);border-color:var(--accent)}.main{min-width:0;padding:20px clamp(14px,3.1cqw,34px) 24px}.header{display:flex;gap:8px;align-items:center}.header .hero{margin-inline-end:auto}.eyebrow{font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);font-weight:800}.header h2{font-size:clamp(1.4rem,4.7cqw,2.15rem);margin:3px 0 1px;line-height:1.1;overflow-wrap:anywhere}.hint,.empty,.small{color:var(--muted)}.hint{margin:8px 0 15px;font-size:.88rem}.mobile-menu,.nav-cover,.nav-close{display:none}
 .filter,.addbar{display:flex;gap:8px;align-items:center;margin:12px 0}.filter input,.addbar input{flex:1;min-width:0}.addbar{background:var(--soft);padding:6px;border:1px solid var(--line);border-radius:12px}.addbar input{border:0;background:transparent;padding:7px}.filter input,.field input,.field select,.field textarea,.step input{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:41px;width:100%;color:inherit}.toolbar{display:flex;gap:7px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-block:7px}.sort{padding:6px 8px;border-radius:7px;background:var(--surface);border:1px solid var(--line)}
 .rows{list-style:none;padding:0;margin:8px 0}.row{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:5px 0;min-height:52px}.rowtitle{text-align:left;align-self:stretch;flex:1;min-width:0;padding:4px 3px}.title{display:block;overflow-wrap:anywhere;font-weight:630}.title.finished{text-decoration:line-through;color:var(--muted)}.meta{display:flex;flex-wrap:wrap;gap:3px 8px;font-size:.74rem;color:var(--muted);margin-top:3px}.meta .late{color:var(--error-color,#a92131);font-weight:700}.tick{width:42px;height:44px;display:grid;place-items:center;flex:0 0 auto;cursor:pointer}.tick input,.step input[type=checkbox]{accent-color:var(--accent);width:19px;height:19px}.starred{color:var(--warning-color,#916000)}.empty{padding:19px 10px;border:1px dashed var(--line);border-radius:11px;margin-top:13px;text-align:center}.suggestions{border:1px solid var(--line);padding:11px;border-radius:11px;margin-top:17px}.suggestions h3{font-size:1rem;margin:0 0 4px;display:flex;gap:6px}.suggestion{display:flex;justify-content:space-between;gap:9px;align-items:center;padding:4px 0}.alert{padding:8px 10px;border-radius:8px;border:1px solid var(--error-color,#a92131);color:var(--error-color,#a92131)}.sr{clip:rect(0,0,0,0);clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap;position:absolute}
-dialog{background:var(--surface);color:var(--primary-text-color,#203246);border:1px solid var(--line);border-radius:17px;width:min(34rem,calc(100% - 22px));max-height:min(90vh,850px);padding:0;box-shadow:0 18px 70px #0005}dialog::backdrop{background:#15223380}.dialog-inner{padding:18px}.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.dialog-head h3{margin:0;font-size:1.23rem}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.field{display:grid;gap:4px;font-size:.8rem;color:var(--muted);min-width:0}.field input,.field textarea,.field select{font-size:1rem;color:var(--primary-text-color,#203246)}.wide{grid-column:1/-1}.field textarea{resize:vertical;min-height:72px}.checks{display:flex;flex-wrap:wrap;gap:8px 15px;padding:6px 0}.checks label{display:flex;align-items:center;gap:5px}.checks input{accent-color:var(--accent)}.step{display:flex;align-items:center;gap:7px;margin:4px 0}.step input[type=checkbox]{min-height:0;width:19px;flex:0 0 auto}.step .tool{height:36px;width:33px}.steps-title{font-weight:700;margin:9px 0 3px}.dialog-footer{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:13px}.danger{margin-inline-end:auto;color:var(--error-color,#a92131);font-weight:700}.small{font-size:.78rem}
+dialog{background:var(--surface);color:var(--primary-text-color,#203246);border:1px solid var(--line);border-radius:17px;width:min(34rem,calc(100% - 22px));max-height:min(90vh,850px);padding:0;box-shadow:0 18px 70px #0005}dialog::backdrop{background:#15223380}.dialog-inner{padding:18px}.dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.dialog-head h3{margin:0;font-size:1.23rem}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.field{display:grid;gap:4px;font-size:.8rem;color:var(--muted);min-width:0}.field input,.field textarea,.field select{font-size:1rem;color:var(--primary-text-color,#203246)}.wide{grid-column:1/-1}.field textarea{resize:vertical;min-height:72px}.checks{display:flex;flex-wrap:wrap;gap:8px 15px;padding:6px 0}.checks label{display:flex;align-items:center;gap:5px}.checks input{accent-color:var(--accent)}.step{display:flex;align-items:center;gap:7px;margin:4px 0}.step input[type=checkbox]{min-height:0;width:19px;flex:0 0 auto}.step .tool{height:36px;width:33px}.steps-title{font-weight:700;margin:9px 0 3px}.dialog-footer{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:13px}.danger{margin-inline-end:auto;color:var(--error-color,#a92131);font-weight:700}.small{font-size:.78rem}.import-list{display:grid;gap:6px;margin:10px 0;max-height:16rem;overflow:auto}.import-row{display:flex;gap:9px;align-items:flex-start;padding:8px 9px;border:1px solid var(--line);border-radius:10px}.import-row input{margin-top:3px;accent-color:var(--accent);width:18px;height:18px}.import-row strong{display:block}.import-progress{margin:8px 0;color:var(--accent);font-weight:650}.import-result{margin:8px 0;padding:9px 10px;border-radius:9px;background:var(--soft)}
 @container (max-width:670px){.layout{grid-template-columns:minmax(0,1fr)}.sidebar{display:none;position:absolute;top:0;bottom:0;left:0;z-index:3;width:min(83%,16rem);overflow:auto;box-shadow:0 8px 25px #0004}.layout.open .sidebar{display:block}.mobile-menu,.nav-close{display:inline-grid}.layout.open .nav-cover{display:block;position:absolute;inset:0;background:#0004;z-index:2}.brand{display:flex;justify-content:space-between;align-items:center;padding-bottom:7px}.brand span{display:none}.header{gap:3px}.header .tool{width:36px;height:40px}.main{padding:15px 12px}.side-actions{padding-bottom:16px}}
 @media(max-width:420px){.fields{grid-template-columns:minmax(0,1fr)}.dialog-inner{padding:12px}}
 `;
@@ -38,6 +53,7 @@ class TodoPlusCard extends HTMLElement {
     this.data={...fallback}; this.config={}; this.view="day"; this.sort="default"; this.search="";
     this.collapsed=new Set(); this.showDone=false; this.openNav=false; this.ready=false; this.busy=false;
     this.sound=null; this.version=0; this.error=""; this.notice=""; this.selected=null;
+    this.importLists=[]; this.importSelected=new Set(); this.includeCompleted=false; this.importBusy=false; this.importResult="";
   }
   setConfig(config){this.config={...config};this.render();}
   set hass(hass){
@@ -130,6 +146,23 @@ class TodoPlusCard extends HTMLElement {
   tool(label,ico,act,extra=""){
     return '<button type="button" class="tool '+extra+'" title="'+esc(label)+'" aria-label="'+esc(label)+'" data-do="'+esc(act)+'"'+(extra==="mobile-menu"?' aria-controls="task-nav" aria-expanded="'+this.openNav+'"':"")+' data-key="'+esc(act)+'">'+icon(ico)+'</button>';
   }
+  importSummary(ack){return importSummary(ack);}
+  importListMeta(list, includeCompleted=this.includeCompleted){return importListMeta(list, includeCompleted);}
+  importDialogBody(){
+    const loading=this.importBusy && !this.importLists.length && !this.importResult;
+    const rows=this.importLists.map(list=>{
+      const checked=this.importSelected.has(list.entity_id);
+      const disabled=list.available===false?" disabled":"";
+      return '<label class="import-row"><input type="checkbox" data-import="'+esc(list.entity_id)+'"'+(checked?" checked":"")+disabled+'><span><strong>'+esc(list.name)+'</strong><small class="small">'+esc(list.entity_id)+' · '+esc(this.importListMeta(list))+'</small></span></label>';
+    }).join("");
+    const empty=loading?'<p class="empty">Looking for Home Assistant lists…</p>':this.importLists.length?"":'<p class="empty">No Home Assistant to-do lists were found.</p>';
+    const progress=this.importBusy&&this.importLists.length?'<p class="import-progress" role="status">Importing selected lists…</p>':"";
+    const result=this.importResult?'<p class="import-result" role="status">'+esc(this.importResult)+'</p>':"";
+    return '<p class="small">Copies selected Home Assistant <code>todo.*</code> lists into To-do Plus. Original lists stay unchanged.</p>'+
+      '<label class="checks"><input type="checkbox" data-include-completed'+(this.includeCompleted?" checked":"")+'> Include completed items</label>'+
+      '<div class="import-list" data-import-list>'+(rows||empty)+'</div>'+progress+result+
+      '<div class="dialog-footer"><button type="button" class="secondary" data-close-import>Cancel</button><button type="button" class="primary" data-run-import'+(this.importBusy||!this.importSelected.size?" disabled":"")+'>Import</button></div>';
+  }
   tree(){
     const lists=this.data.lists,groups=this.data.groups;
     const drawList=(l,depth)=>'<div class="tree" style="--depth:'+depth+'">'+this.navBtn("list:"+l.id,"list",l.name,this.data.tasks.filter(t=>t.list_id===l.id&&!t.completed).length)+(this.role(l.id)==="owner"?this.tool("Manage "+l.name,"more","list:"+l.id,"mini"):"")+'</div>';
@@ -172,7 +205,7 @@ class TodoPlusCard extends HTMLElement {
     let empty=this.search?"No tasks match your search.":my?"No tasks selected for today yet.":this.view==="done"?"No completed tasks yet.":"Nothing to do here yet.";
     const hero=my&&this.ready?'<section class="suggestions"><h3>'+icon("bulb")+' '+(this.data.my_day.length?"Plan the rest of today":"Build your day")+'</h3><p class="small">Pick tasks from your lists. They stay in their original lists, and only this selection clears overnight.</p><button class="pill" type="button" data-do="pick">Choose existing tasks</button></section>':"";
     const suggested=my&&suggestions.length?'<section class="suggestions" aria-label="Suggested tasks"><h3>'+icon("bulb")+' Suggested for today</h3>'+suggestions.slice(0,8).map(t=>'<div class="suggestion"><span>'+esc(t.title)+' '+(t.due?'<small class="small">'+esc(shortDate(t.due))+'</small>':"")+'</span><button type="button" class="pill" data-do="day:'+esc(t.id)+'" aria-label="'+esc("Add "+t.title+" to My Day")+'">'+icon("plus")+' Add</button></div>').join("")+'</section>':"";
-    root.innerHTML='<style>'+style+'</style><ha-card><div class="layout'+(this.openNav?" open":"")+'"><button tabindex="-1" class="nav-cover" type="button" data-do="nav" aria-label="Close lists"></button><aside class="sidebar" aria-label="Task lists" id="task-nav"><div class="brand">To Do Plus<span>Your tasks in Home Assistant</span>'+this.tool("Close lists","close","nav","nav-close")+'</div><nav aria-label="Smart lists">'+smart.map(([v,i,l])=>this.navBtn(v,i,l,this.data.tasks.filter(t=>this.smartMatch(t,v)&&(v==="done"?t.completed:!t.completed)).length)).join("")+'</nav><div class="section">Your lists</div>'+this.tree()+'<div class="side-actions"><button type="button" class="pill" data-do="new-list">'+icon("plus")+' List</button><button type="button" class="pill" data-do="new-group">'+icon("plus")+' Group</button></div></aside><main class="main"><header class="header">'+this.tool("Show lists","menu","nav","mobile-menu")+'<div class="hero"><div class="eyebrow">To Do Plus</div><h2 tabindex="-1">'+esc(title)+'</h2></div>'+(this.activeList&&this.role(this.activeList.id)==="owner"?this.tool("Manage this list","more","list:"+this.activeList.id):"")+'<button class="tool" type="button" aria-pressed="'+this.soundOn+'" aria-label="Completion sound" title="Completion sound '+(this.soundOn?"on":"off")+'" data-do="sound" data-key="sound">'+icon(this.soundOn?"volume":"mute")+'</button>'+this.tool("Task preferences","more","settings")+this.tool("Refresh tasks","refresh","refresh")+'</header><p class="hint">'+esc(headerNote)+'</p><span class="sr" role="status">'+esc(this.notice)+'</span>'+(this.error?'<div class="alert" role="alert">'+esc(this.error)+'</div>':"")+
+    root.innerHTML='<style>'+style+'</style><ha-card><div class="layout'+(this.openNav?" open":"")+'"><button tabindex="-1" class="nav-cover" type="button" data-do="nav" aria-label="Close lists"></button><aside class="sidebar" aria-label="Task lists" id="task-nav"><div class="brand">To Do Plus<span>Your tasks in Home Assistant</span>'+this.tool("Close lists","close","nav","nav-close")+'</div><nav aria-label="Smart lists">'+smart.map(([v,i,l])=>this.navBtn(v,i,l,this.data.tasks.filter(t=>this.smartMatch(t,v)&&(v==="done"?t.completed:!t.completed)).length)).join("")+'</nav><div class="section">Your lists</div>'+this.tree()+'<div class="side-actions"><button type="button" class="pill" data-do="new-list">'+icon("plus")+' List</button><button type="button" class="pill" data-do="new-group">'+icon("plus")+' Group</button><button type="button" class="pill" data-do="import-ha">'+icon("import")+' Import from HA</button></div></aside><main class="main"><header class="header">'+this.tool("Show lists","menu","nav","mobile-menu")+'<div class="hero"><div class="eyebrow">To Do Plus</div><h2 tabindex="-1">'+esc(title)+'</h2></div>'+(this.activeList&&this.role(this.activeList.id)==="owner"?this.tool("Manage this list","more","list:"+this.activeList.id):"")+'<button class="tool" type="button" aria-pressed="'+this.soundOn+'" aria-label="Completion sound" title="Completion sound '+(this.soundOn?"on":"off")+'" data-do="sound" data-key="sound">'+icon(this.soundOn?"volume":"mute")+'</button>'+this.tool("Task preferences","more","settings")+this.tool("Refresh tasks","refresh","refresh")+'</header><p class="hint">'+esc(headerNote)+'</p><span class="sr" role="status">'+esc(this.notice)+'</span>'+(this.error?'<div class="alert" role="alert">'+esc(this.error)+'</div>':"")+
     (!this.ready?(this.loading?'<p class="empty">Loading tasks…</p>':'<p class="empty">Tasks are unavailable. Use Refresh to try again.</p>'):
        '<label class="filter">'+icon("search")+'<input type="search" aria-label="Search all tasks" placeholder="Search all tasks" data-key="search" value="'+esc(this.search)+'"></label>'+hero+reminders+
        (listOptions&&this.view!=="done"&&(!this.activeList||this.writable(this.activeList.id))?'<form class="addbar"><input name="title" aria-label="New task title" placeholder="Add a task" required maxlength="300" data-key="add" value="'+esc(addDraft)+'">'+
@@ -216,6 +249,7 @@ class TodoPlusCard extends HTMLElement {
     const t=this.data.tasks.find(x=>x.id===id);
     if(cmd==="nav"){this.openNav=!this.openNav;this.render();this.shadowRoot.querySelector(this.openNav?"#task-nav .nav":".mobile-menu")?.focus();return;}
     if(cmd==="settings"){this.openSettings();return;}
+    if(cmd==="import-ha"){this.openImport();return;}
     if(cmd==="ack"&&t){this.act("ack_reminder",{task_id:id},{success:"Reminder dismissed."});return;}
     if(cmd==="refresh"){this.refresh();return;}
     if(cmd==="sound"){const on=!this.soundOn;this.sound=on;try{localStorage.setItem("ha-todo-plus-sound:"+this._hass?.user?.id,String(on));}catch{}this.notice="Completion sound "+(on?"enabled.":"disabled.");this.render();return;}
@@ -291,8 +325,60 @@ class TodoPlusCard extends HTMLElement {
     });
   }
   openSettings(){
-    this.openDialog("Task preferences",'<form><label class="field">My Day time zone<input name="timezone" required maxlength="100" value="'+esc(this.data.timezone??"")+'" placeholder="America/Chicago" autofocus></label><p class="small">My Day clears at midnight in this time zone. Completion sound is a preference on this browser.</p><div class="dialog-footer"><button class="primary" type="submit">Save</button></div></form>',dlg=>{
+    this.openDialog("Task preferences",'<form><label class="field">My Day time zone<input name="timezone" required maxlength="100" value="'+esc(this.data.timezone??"")+'" placeholder="America/Chicago" autofocus></label><p class="small">My Day clears at midnight in this time zone. Completion sound is a preference on this browser.</p><div class="dialog-footer"><button type="button" class="pill" data-import-from-settings>Import from HA</button><button class="primary" type="submit">Save</button></div></form>',dlg=>{
       const f=dlg.querySelector("form");f.onsubmit=e=>{e.preventDefault();const zone=String(new FormData(f).get("timezone")).trim();if(zone)this.act("set_timezone",{timezone:zone},{success:"Time zone updated."});};
+      dlg.querySelector("[data-import-from-settings]").onclick=()=>{if(!this.busy){dlg.close();this.openImport();}};
+    });
+  }
+  openImport(){
+    this.importLists=[]; this.importSelected=new Set(); this.includeCompleted=false; this.importBusy=true; this.importResult=""; this.error="";
+    this.openDialog("Import from HA", this.importDialogBody(), dlg=>{
+      const paint=()=>{
+        const inner=dlg.querySelector(".dialog-inner");
+        const head=inner.querySelector(".dialog-head").outerHTML;
+        const err=inner.querySelector(".dialog-error").outerHTML;
+        inner.innerHTML=head+err+this.importDialogBody();
+        inner.querySelector("[data-close]").onclick=()=>{if(!this.busy&&!this.importBusy)dlg.close();};
+        inner.querySelector("[data-close-import]")?.addEventListener("click",()=>{if(!this.importBusy)dlg.close();});
+        inner.querySelector("[data-include-completed]")?.addEventListener("change",e=>{this.includeCompleted=e.target.checked;paint();});
+        inner.querySelectorAll("[data-import]").forEach(box=>box.addEventListener("change",()=>{
+          box.checked?this.importSelected.add(box.dataset.import):this.importSelected.delete(box.dataset.import);
+          paint();
+        }));
+        const runBtn=inner.querySelector("[data-run-import]");
+        if(runBtn)runBtn.onclick=()=>void run();
+      };
+      const run=async()=>{
+        if(this.importBusy||!this.importSelected.size||!this._hass)return;
+        this.importBusy=true;this.importResult="";paint();
+        try{
+          const response=await this._hass.callWS({type:"todo_plus/import_ha",entity_ids:[...this.importSelected],include_completed:this.includeCompleted});
+          this.apply(response);
+          this.importResult=this.importSummary(response.ack||{});
+          this.notice=this.importResult;
+        }catch(e){
+          const box=dlg.querySelector(".dialog-error");
+          box.textContent=e?.message||"Could not import those lists.";
+          box.hidden=false;
+        }finally{
+          this.importBusy=false;paint();
+        }
+      };
+      paint();
+      void (async()=>{
+        try{
+          const payload=await this._hass.callWS({type:"todo_plus/ha_lists"});
+          this.importLists=Array.isArray(payload?.lists)?payload.lists:[];
+          this.importSelected=new Set(this.importLists.filter(list=>list.available!==false).map(list=>list.entity_id));
+        }catch(e){
+          this.importLists=[];
+          const box=dlg.querySelector(".dialog-error");
+          box.textContent=e?.message||"Could not load Home Assistant lists.";
+          box.hidden=false;
+        }finally{
+          this.importBusy=false;paint();
+        }
+      })();
     });
   }
   wireDelete(dlg,prompt,action){
@@ -363,3 +449,5 @@ if(!customElements.get("todo-plus-panel")){
 }
 window.customCards??=[];
 if(!window.customCards.some(x=>x.type==="todo-plus-card"))window.customCards.push({type:"todo-plus-card",name:"To Do Plus",description:"My Day, grouped lists, task steps, reminders and a completion chime."});
+window.todoPlusImportSummary=importSummary;
+window.todoPlusImportListMeta=importListMeta;

@@ -8,3 +8,6 @@ node_modules/
 .storage/
 secrets.yaml
 *.log
+docs/media/.capture/
+docs/media/demo.webm
+.pytest_cache/

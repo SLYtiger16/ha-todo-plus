@@ -18,7 +18,7 @@ class Store:
 class ManifestWiringTests(unittest.TestCase):
     def test_config_schema_is_defined_for_config_entry_setup(self):
         self.assertTrue(hasattr(todo_plus, "CONFIG_SCHEMA"))
-        self.assertEqual(todo_plus.FRONTEND_VERSION, "0.1.2")
+        self.assertEqual(todo_plus.FRONTEND_VERSION, "0.2.0")
 
 
 class WiringTests(unittest.IsolatedAsyncioTestCase):
@@ -86,7 +86,7 @@ class WebSocketCompatibilityTests(unittest.IsolatedAsyncioTestCase):
                 def decorate(schema):
                     required, optional = marker_sets[configured]
                     for key in schema:
-                        self.assertIs(type(key), optional if key == "data" else required)
+                        self.assertIs(type(key), optional if key in {"data", "include_completed"} else required)
                     def bind(handler):
                         commands[schema["type"]] = handler
                         return handler
@@ -106,7 +106,7 @@ class WebSocketCompatibilityTests(unittest.IsolatedAsyncioTestCase):
                 hass = SimpleNamespace(data={"todo_plus": {"service": service}})
                 with patch.dict(sys.modules, modules):
                     self.assertTrue(await todo_plus.async_setup(hass, {}))
-                self.assertEqual(set(commands), {"todo_plus/state", "todo_plus/action"})
+                self.assertEqual(set(commands), {"todo_plus/state", "todo_plus/action", "todo_plus/ha_lists", "todo_plus/import_ha"})
                 connection = SimpleNamespace(user=SimpleNamespace(id="current"), send_result=lambda *a: None)
                 await commands["todo_plus/action"](hass, connection, {"id": 1, "action": "test"})
                 service.action.assert_awaited_once_with("current", "test", {}, active_users=None)

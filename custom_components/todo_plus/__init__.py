@@ -6,13 +6,14 @@ import logging
 from pathlib import Path
 
 from .domain import TaskError
+from .ha_import import collect_sources, discover_lists, normalize_entity_ids
 from .service import TaskService
 
 DOMAIN = "todo_plus"
 PANEL_ROUTE = "todo-plus"
 STATIC_ROUTE = "/todo_plus_static"
 FRONTEND_FILE = "todo-plus-card.js"
-FRONTEND_VERSION = "0.1.2"
+FRONTEND_VERSION = "0.2.0"
 _LOGGER = logging.getLogger(__name__)
 
 try:
@@ -82,8 +83,55 @@ async def async_setup(hass, config) -> bool:
         else:
             connection.send_result(msg["id"], result)
 
+    @websocket_api.websocket_command({markers.Required("type"): "todo_plus/ha_lists"})
+    @websocket_api.async_response
+    async def ha_lists(hass, connection, msg):
+        runtime = hass.data.get(DOMAIN, {}).get("service")
+        if runtime is None:
+            connection.send_error(msg["id"], "not_ready", "Set up To-do Plus first")
+            return
+        try:
+            result = await discover_lists(hass)
+        except Exception:
+            _LOGGER.exception("To-do Plus could not list Home Assistant to-do lists")
+            connection.send_error(msg["id"], "import_error", "Unable to list Home Assistant to-do lists")
+        else:
+            connection.send_result(msg["id"], {"lists": result})
+
+    @websocket_api.websocket_command({
+        markers.Required("type"): "todo_plus/import_ha",
+        markers.Required("entity_ids"): list,
+        markers.Optional("include_completed"): bool,
+    })
+    @websocket_api.async_response
+    async def import_ha(hass, connection, msg):
+        runtime = hass.data.get(DOMAIN, {}).get("service")
+        if runtime is None:
+            connection.send_error(msg["id"], "not_ready", "Set up To-do Plus first")
+            return
+        try:
+            entity_ids = normalize_entity_ids(msg.get("entity_ids"))
+            include_completed = msg.get("include_completed", False)
+            if type(include_completed) is not bool:
+                raise TaskError("Expected true or false")
+            sources, failed = await collect_sources(hass, entity_ids)
+            if not sources and failed:
+                raise TaskError(failed[0]["error"] if len(failed) == 1 else "Unable to read the selected Home Assistant lists")
+            result = await runtime.import_ha_lists(
+                connection.user.id, sources, include_completed=include_completed, failed=failed,
+            )
+        except TaskError as err:
+            connection.send_error(msg["id"], "invalid_todo", str(err))
+        except Exception:
+            _LOGGER.exception("To-do Plus could not import Home Assistant to-do lists")
+            connection.send_error(msg["id"], "storage_error", "Unable to import Home Assistant lists")
+        else:
+            connection.send_result(msg["id"], result)
+
     websocket_api.async_register_command(hass, state)
     websocket_api.async_register_command(hass, action)
+    websocket_api.async_register_command(hass, ha_lists)
+    websocket_api.async_register_command(hass, import_ha)
     return True
 
 

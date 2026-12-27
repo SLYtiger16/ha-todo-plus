@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Protocol
 
 from .domain import UTC, TaskError, _ensure_user, apply, empty, view
+from .ha_import import import_into
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,6 +79,17 @@ class TaskService:
             await self._commit(fresh)
             return {**result, "ack": ack}
 
+    async def import_ha_lists(self, user_id: str, sources: list[dict], *, include_completed: bool = False,
+                             failed: list[dict] | None = None) -> dict:
+        async with self._lock:
+            fresh = deepcopy(self._data)
+            _ensure_user(fresh, user_id, self._timezone)
+            now = self._clock()
+            ack = import_into(fresh, user_id, sources, include_completed, now)
+            ack["failed"] = list(failed or [])
+            result = view(fresh, user_id, now)
+            await self._commit(fresh)
+            return {**result, "ack": ack}
 
     def add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Call a synchronous non-blocking listener after persisted edits."""

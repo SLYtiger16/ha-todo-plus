@@ -45,6 +45,20 @@ Actions return fresh state plus `ack`. Play the completion sound only on `ack.co
 | `ack_reminder` | `task_id` |
 | `set_timezone` | IANA `timezone` |
 
+## Home Assistant list import
+
+```json
+{"type":"todo_plus/ha_lists"}
+```
+
+Returns `{lists: [{entity_id, name, open, completed, available}]}` for every `todo.*` entity. Counts come from the read-only `todo.get_items` action with `status: ["needs_action", "completed"]`. Discovery never writes to those entities.
+
+```json
+{"type":"todo_plus/import_ha","entity_ids":["todo.groceries"],"include_completed":false}
+```
+
+Copies the selected lists into To-do Plus lists owned by the current user. Item `summary` becomes the title, `description` becomes notes, `due` is stored as `YYYY-MM-DD`, and `completed` is kept when `include_completed` is true. Re-running the import reuses the list created for that `todo.*` entity and skips items already copied, keyed by the source item `uid`. The original Home Assistant lists are not modified or deleted. The response is fresh state plus `ack` with `lists_imported`, `lists_reused`, `tasks_imported`, `tasks_skipped`, and any `failed` entity reads.
+
 Create operations return `ack.group_id`, `ack.list_id` or `ack.task_id`. List owners control sharing and calendar export; editors can add/edit/delete tasks, and viewers can only read tasks and manage their private My Day/reminder state. Assignment is limited to the owner or a named list member. Shares rely on existing HA identities; no invitations, account enumeration, e-mail or cross-instance federation.
 
 Recurrence accepts `{frequency,interval,timezone?}`, with daily, weekdays, weekly, monthly and yearly frequencies. A due date is required. Upon completion, the first future occurrence is created with copied details and unchecked steps; missed occurrences are not backfilled. Monthly and yearly patterns clamp to short months without losing the original day. Reminder offsets retain intended local time: a nonexistent spring-forward time shifts by the gap, and ambiguous fall-back wall time selects the earlier instant unless the original timestamp carries an explicit offset. Local storage uses HA's private and atomic Store; it is not application-level encryption.
@@ -53,6 +67,6 @@ Recurrence accepts `{frequency,interval,timezone?}`, with daily, weekdays, weekl
 
 Owner-only `calendar_visibility` is `off` (default), `busy` (shows “Task due”), or `title` (shares the title). Export contains only open due tasks on explicitly opted-in lists, with no notes, steps, tags, or people. The HA calendar entity is not protected by this integration's per-user list ACL; calendar viewers may see opted-in information. Use `busy` to avoid sharing task titles. External calendar bindings are separate and read-only as far as this integration is concerned.
 
-## Compatibility note (0.1.2)
+## Compatibility note (0.2.0)
 
 The WebSocket commands use the marker classes from the schema engine behind Core's exported `websocket_api.BASE_COMMAND_MESSAGE_SCHEMA` rather than assuming that a library's installation makes it the active validator. This covers the Voluptuous contract in Core 2026.9 and the Probatio contract in Core 2026.10/2026.11. The integration has not been installed against those Core releases in this workspace.

@@ -319,7 +319,7 @@ def view(data: dict, user: str, now: datetime) -> dict:
     result_lists = []
     for item in lists.values():
         role = _role(item, user)
-        visible = {k: v for k, v in item.items() if k not in {"shares", "calendar_visibility"}}
+        visible = {k: v for k, v in item.items() if k not in {"shares", "calendar_visibility"} and not k.startswith("_")}
         if role != "owner":
             visible["group_id"] = None  # Groups are private to their owners.
         else:

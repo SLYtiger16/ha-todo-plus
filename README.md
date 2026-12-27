@@ -19,6 +19,16 @@
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=SLYtiger16&repository=ha-todo-plus&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open your Home Assistant instance and add this repository to HACS."></a>
 </p>
 
+<p align="center">
+  <img src="docs/media/demo.gif" alt="To-do Plus demo: My Day, smart lists, task steps, and Import from HA" width="960">
+</p>
+
+<p align="center">
+  <img src="docs/media/my-day.png" alt="My Day workspace with fictional household tasks" width="420">
+  <img src="docs/media/task-details.png" alt="Task details with checklist, notes, and due date" width="420">
+  <img src="docs/media/import-from-ha.png" alt="Import from HA dialog listing todo entities" width="420">
+</p>
+
 To-do Plus lives in your Home Assistant sidebar. Tasks stay on your instance. There is no Microsoft account, cloud task store, or external asset host.
 
 This project is independent of Microsoft To Do. The smart-list layout will feel familiar if you have used that app, but this is not a Microsoft product and it does not sync with Microsoft.
@@ -34,6 +44,7 @@ This project is independent of Microsoft To Do. The smart-list layout will feel 
 - **Native sidebar panel** registers **To-do Plus** in Home Assistant. An optional Lovelace card is also available.
 - **100% local storage** uses Home Assistant sign-in and a private HA store. No cloud account is required.
 - **Same-instance sharing** lets a list owner share with other Home Assistant users on this installation.
+- **Import from HA** copies existing `todo.*` lists into To-do Plus in one step. Original Home Assistant lists stay unchanged.
 - **Completion sound** plays on the current device after a confirmed completion. Mute it from the panel. Some browsers need a user interaction before audio can play.
 
 ## Requirements
@@ -95,8 +106,20 @@ The panel is the main workspace:
 2. Use **New group** and **New list** to organize lists.
 3. Open a task to edit details or add steps.
 4. Star a task to show it in **Important**.
+5. Use **Import from HA** in the sidebar or **Task preferences** to copy existing Home Assistant `todo.*` lists.
 
 The app uses HA sign-in. List access is enforced by its WebSocket service. A shared kiosk should use a dedicated non-admin HA account.
+
+### Import from Home Assistant lists
+
+**Import from HA** discovers every `todo.*` entity on this Home Assistant instance, including shopping lists and other to-do providers. The dialog shows each list’s friendly name plus open and completed item counts.
+
+1. Open **To-do Plus**.
+2. Choose **Import from HA**.
+3. Leave the lists you want selected. Turn on **Include completed items** if those should come across too.
+4. Choose **Import**.
+
+The importer copies each item’s title, description into notes, due date, and completed status. Re-running the same import reuses the To-do Plus list created for that `todo.*` entity and skips items that were already copied. The original Home Assistant lists are read with `todo.get_items` only. They are never updated or deleted.
 
 ### Calendar due dates
 
@@ -116,7 +139,7 @@ Tasks live in Home Assistant’s private local store, not in the integration fol
 
 ## Current limitations
 
-The reminder field and in-app reminder prompts do not yet deliver background phone notifications when the panel is closed. Binary attachments, rich-text editing, deleted-item recovery, native phone widgets, Microsoft account sync, flagged mail, and automatic migration of existing HA tasks are not included. Sharing stays inside the same Home Assistant installation. See the [roadmap](docs/roadmap.md) for the longer-term target.
+The reminder field and in-app reminder prompts do not yet deliver background phone notifications when the panel is closed. Binary attachments, rich-text editing, deleted-item recovery, native phone widgets, Microsoft account sync, and flagged mail are not included. Import from HA is a one-way copy; it does not keep the original `todo.*` lists in sync afterward. Sharing stays inside the same Home Assistant installation. See the [roadmap](docs/roadmap.md) for the longer-term target.
 
 ## Development
 
